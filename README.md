@@ -18,3 +18,24 @@ Google Cloud Vision API for object localization, labels, text detection and face
    ```
    You can also set a `CLOUD_VISION_API_KEY` environment variable instead.
 4. Sync Gradle and rebuild. The key is read into `BuildConfig` at build time.
+
+## Tests
+
+Run these commands from `Drawing_App` (use `gradlew.bat` on Windows):
+
+```
+./gradlew testDebugUnitTest
+./gradlew connectedDebugAndroidTest
+./gradlew clean
+```
+
+The connected tests need a running Android emulator or a connected device.
+
+- `CloudVisionApiTest`: request headers and image data, object/face/text parsing, bounding boxes, confidence scores, empty results, bad responses, HTTP errors, network failures, and cancellation.
+- `VisionRepositoryTest`: real bitmap uploads, resizing, white backgrounds, cached results, refresh, and retry after failure.
+- `AnalysisScreenTest`: loading, displayed results and bounding boxes, object selection, no detections, errors, retry, and missing drawings.
+- `ImageAnalysisFlowTest`: both import buttons automatically analyze an image, return to the gallery, and allow editing/saving the imported drawing. Also checks cancelled selection and invalid images.
+- The drawing ViewModel, toolbar, storage, and save/share tests cover the earlier phases.
+
+The AI tests use Ktor's mock engine with the real app code, so they do not need an API key or make paid requests.
+Before submitting, also try importing a photo with a configured Cloud Vision API key to check the live service.

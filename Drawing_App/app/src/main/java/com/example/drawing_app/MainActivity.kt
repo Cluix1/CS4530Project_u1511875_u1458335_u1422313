@@ -35,6 +35,7 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.example.drawing_app.ui.AnalysisScreen
 import com.example.drawing_app.vision.AnalysisViewModel
+import com.example.drawing_app.vision.VisionRepository
 import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -98,27 +99,6 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
     val isImporting = _isImporting.asStateFlow()
     private val _isSharing = MutableStateFlow(false)
     val isSharing = _isSharing.asStateFlow()
-
-    fun importImage(uri: Uri, onImported: (Bitmap) -> Unit) {
-        if (_isImporting.value) return
-        _isImporting.value = true
-        val session = editorSession
-        viewModelScope.launch {
-            try {
-                val bitmap = repository.importImage(uri)
-                if (session == editorSession) {
-                    selectDrawing(null)
-                    onImported(bitmap)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _saveMessage.value = "Could not import image. Please choose another image."
-            } finally {
-                _isImporting.value = false
-            }
-        }
-    }
 
     // Adds a picked image straight to the gallery, then reports its id so it can be analyzed.
     fun importToGallery(uri: Uri, onImported: (Int) -> Unit) {
@@ -216,13 +196,19 @@ class MainActivity : ComponentActivity() {
             val app = application as DrawingApplication
             val mainViewModel: MainViewModel = viewModel(factory = MainViewModelFactory(app.repository))
             val nav = rememberNavController()
-            AppNavHost(mainViewModel, drawingViewModel, nav, app)
+            AppNavHost(mainViewModel, drawingViewModel, nav, app.repository, app.visionRepository)
         }
     }
 }
 
 @Composable
-fun AppNavHost(mainVM: MainViewModel, drawVM: DrawingViewModel, navController: NavHostController, app: DrawingApplication) {
+fun AppNavHost(
+    mainVM: MainViewModel,
+    drawVM: DrawingViewModel,
+    navController: NavHostController,
+    drawings: DrawingRepository,
+    vision: VisionRepository
+) {
     NavHost(navController = navController, startDestination = "SplashRoute") {
         composable("SplashRoute") {
             SplashScreen(navController)
@@ -240,7 +226,7 @@ fun AppNavHost(mainVM: MainViewModel, drawVM: DrawingViewModel, navController: N
             val drawingId = entry.arguments?.getInt("drawingId") ?: 0
             // Scoped to this back stack entry, so each analysis screen gets its own ViewModel.
             val analysisVM: AnalysisViewModel = viewModel(
-                factory = AnalysisViewModel.factory(drawingId, app.repository, app.visionRepository)
+                factory = AnalysisViewModel.factory(drawingId, drawings, vision)
             )
             AnalysisScreen(
                 viewModel = analysisVM,

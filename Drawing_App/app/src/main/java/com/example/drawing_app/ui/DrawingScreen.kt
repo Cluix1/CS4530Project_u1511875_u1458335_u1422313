@@ -56,7 +56,6 @@ import androidx.navigation.NavHostController
 import com.example.drawing_app.DrawingTool
 import com.example.drawing_app.DrawingViewModel
 import com.example.drawing_app.Line
-import com.example.drawing_app.Drawing
 
 @Composable
 fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, mainViewModel: MainViewModel) {
@@ -101,7 +100,11 @@ fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, ma
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let {
-            mainViewModel.importImage(it) { bitmap -> drawingViewModel.openDrawing(Drawing(backing = bitmap)) }
+            mainViewModel.importToGallery(it) { id ->
+                nav.navigate("AnalysisRoute/$id") {
+                    popUpTo("MainRoute")
+                }
+            }
         }
     }
 

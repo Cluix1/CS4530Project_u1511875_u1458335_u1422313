@@ -15,6 +15,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.serialization.ContentConvertException
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -74,6 +76,8 @@ class CloudVisionApi(private val client: HttpClient, private val apiKey: String)
         if (!response.status.isSuccess()) {
             val detail = try {
                 VisionJson.decodeFromString<ErrorResponse>(response.bodyAsText()).error?.message
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 null
             }
@@ -82,6 +86,8 @@ class CloudVisionApi(private val client: HttpClient, private val apiKey: String)
 
         val body = try {
             response.body<BatchAnnotateResponse>()
+        } catch (e: ContentConvertException) {
+            throw VisionException("The Vision API sent a response the app could not read.", e)
         } catch (e: SerializationException) {
             throw VisionException("The Vision API sent a response the app could not read.", e)
         } catch (e: IOException) {

@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.graphics.asAndroidBitmap
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -30,6 +32,7 @@ class DrawingSaveScreenTest {
     @Test
     fun importAndShare_useSelectedImageAndReadablePng() {
         val repository = (compose.activity.application as DrawingApplication).repository
+        val existingIds = runBlocking { repository.allDrawings.first().map { it.id }.toSet() }
         val source = android.graphics.Bitmap.createBitmap(60, 40, android.graphics.Bitmap.Config.ARGB_8888).apply {
             eraseColor(Color.BLUE)
         }
@@ -57,6 +60,10 @@ class DrawingSaveScreenTest {
             compose.onNodeWithText("New Drawing").performClick()
             compose.onNodeWithText("Import").performClick()
             compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText("Edit") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
+            }
+            compose.onNodeWithText("Edit").performClick()
+            compose.waitUntil(10_000) {
                 compose.onNodeWithTag("drawingCanvas").captureToImage().asAndroidBitmap().let {
                     it.getPixel(it.width / 2, it.height / 2) == Color.BLUE
                 }
@@ -74,6 +81,9 @@ class DrawingSaveScreenTest {
         } finally {
             instrumentation.removeMonitor(monitor)
             compose.activity.contentResolver.delete(uri, null, null)
+            runBlocking {
+                repository.allDrawings.first().filter { it.id !in existingIds }.forEach { repository.remove(it) }
+            }
         }
     }
 

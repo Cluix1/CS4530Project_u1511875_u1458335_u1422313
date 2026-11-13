@@ -6,10 +6,13 @@ import com.example.drawing_app.vision.createVisionHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
+import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpMethod
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +48,7 @@ class CloudVisionApiTest {
         var sentUrl = ""
         var sentBody = ""
         val engine = MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
             sentKey = request.headers["x-goog-api-key"]
             sentUrl = request.url.toString()
             sentBody = String(request.body.toByteArray())
@@ -60,6 +64,8 @@ class CloudVisionApiTest {
         assertTrue(sentBody.contains("\"content\":\"AQID\"")) // base64 of the bytes 1, 2, 3
         assertTrue(sentBody.contains("OBJECT_LOCALIZATION"))
         assertTrue(sentBody.contains("FACE_DETECTION"))
+        assertTrue(sentBody.contains("LABEL_DETECTION"))
+        assertTrue(sentBody.contains("TEXT_DETECTION"))
 
         // Sorted by confidence: Tree, Face, Cat.
         assertEquals(listOf("Tree", "Face", "Cat"), result.objects.map { it.label })
@@ -147,5 +153,77 @@ class CloudVisionApiTest {
         }
         fail("Expected a VisionException")
         throw AssertionError()
+    }
+
+    @Test
+    fun analyze_missingResponse_reportsError() = runBlocking {
+        val client = createVisionHttpClient(MockEngine { respond("""{"responses":[]}""", HttpStatusCode.OK, jsonHeaders) })
+        try {
+            val error = expectVisionError { CloudVisionApi(client, "key").analyze(byteArrayOf(1), 10, 10) }
+            assertTrue(error.message!!.contains("did not return any results"))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun analyze_malformedResponse_reportsReadableError() = runBlocking {
+        val client = createVisionHttpClient(MockEngine { respond("not json", HttpStatusCode.OK, jsonHeaders) })
+        try {
+            val error = expectVisionError { CloudVisionApi(client, "key").analyze(byteArrayOf(1), 10, 10) }
+            assertTrue(error.message!!.contains("could not read"))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun analyze_invalidBoxesAndBlankNames_areIgnored() = runBlocking {
+        val response = """{"responses":[{"localizedObjectAnnotations":[
+            {"name":"Missing box"},
+            {"name":"Flat box","boundingPoly":{"normalizedVertices":[{"x":0.5},{"x":0.5,"y":1}]}},
+            {"name":" ","boundingPoly":{"normalizedVertices":[{},{"x":1,"y":1}]}},
+            {"name":" Cat ","score":1.5,"boundingPoly":{"normalizedVertices":[{"x":-1,"y":-1},{"x":2,"y":2}]}}
+        ]}]}"""
+        val client = createVisionHttpClient(MockEngine { respond(response, HttpStatusCode.OK, jsonHeaders) })
+        try {
+            val result = CloudVisionApi(client, "key").analyze(byteArrayOf(1), 10, 10)
+            assertEquals(1, result.objects.size)
+            val cat = result.objects.single()
+            assertEquals("Cat", cat.label)
+            assertEquals(1f, cat.confidence, 0f)
+            assertEquals(0f, cat.box.left, 0f)
+            assertEquals(0f, cat.box.top, 0f)
+            assertEquals(1f, cat.box.right, 0f)
+            assertEquals(1f, cat.box.bottom, 0f)
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun analyze_timeout_reportsNetworkError() = runBlocking {
+        val client = createVisionHttpClient(MockEngine { request -> throw HttpRequestTimeoutException(request) })
+        try {
+            val error = expectVisionError { CloudVisionApi(client, "key").analyze(byteArrayOf(1), 10, 10) }
+            assertTrue(error.message!!.contains("internet"))
+        } finally {
+            client.close()
+        }
+    }
+
+    @Test
+    fun analyze_cancellation_isNotChangedToAnError() = runBlocking {
+        val client = createVisionHttpClient(MockEngine { throw CancellationException("cancelled") })
+        try {
+            try {
+                CloudVisionApi(client, "key").analyze(byteArrayOf(1), 10, 10)
+                fail("Expected cancellation")
+            } catch (e: CancellationException) {
+                assertEquals("cancelled", e.message)
+            }
+        } finally {
+            client.close()
+        }
     }
 }

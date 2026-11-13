@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -240,7 +241,8 @@ private fun ObjectRow(index: Int, obj: DetectedObject, isSelected: Boolean, onCl
             .border(1.dp, if (isSelected) color else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp)
-            .testTag("detectedObject-$index"),
+            .testTag("detectedObject-$index")
+            .semantics { selected = isSelected },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(Modifier.size(14.dp).background(color, RoundedCornerShape(3.dp)))
