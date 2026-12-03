@@ -309,6 +309,15 @@ fun SplashScreen(nav: NavHostController) {
 
 @Composable
 fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingViewModel: DrawingViewModel) {
+    val auth = Firebase.auth
+    val db = Firebase.firestore
+    val scope = rememberCoroutineScope()
+    var user by remember { mutableStateOf(auth.currentUser) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+
     val drawings by mainViewModel.drawingsReadOnly.collectAsState()
     val message by mainViewModel.saveMessage.collectAsState()
     val isImporting by mainViewModel.isImporting.collectAsState()
@@ -351,8 +360,6 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             Modifier.padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            var email by rememberSaveable { mutableStateOf("") }
-            var password by rememberSaveable { mutableStateOf("") }
 
             if (user == null) {
                 OutlinedTextField(
