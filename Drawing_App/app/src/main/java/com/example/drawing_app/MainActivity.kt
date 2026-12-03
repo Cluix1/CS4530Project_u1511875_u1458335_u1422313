@@ -194,6 +194,22 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
 
     fun clearSaveMessage() { _saveMessage.value = null }
 
+    // Account stubs, to be backed by Firebase once it is added to the project.
+    fun signUp() {
+        // TODO: create the account with Firebase
+        _saveMessage.value = "Sign up is not implemented yet"
+    }
+
+    fun signIn() {
+        // TODO: sign in with Firebase
+        _saveMessage.value = "Sign in is not implemented yet"
+    }
+
+    fun signOut() {
+        // TODO: sign out with Firebase
+        _saveMessage.value = "Sign out is not implemented yet"
+    }
+
     // Drawings come from the repository.
     val drawingsReadOnly: StateFlow<List<Drawing>> = repository.allDrawings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -319,6 +335,25 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
                 enabled = !isImporting,
                 modifier = Modifier.testTag("importToGalleryButton")
             ) { Text(if (isImporting) "Importing..." else "Import Image") }
+        }
+
+        // Account buttons; the handlers are stubs until Firebase is wired in.
+        Row(
+            Modifier.padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { mainViewModel.signUp() },
+                modifier = Modifier.testTag("signUpButton")
+            ) { Text("Sign Up") }
+            OutlinedButton(
+                onClick = { mainViewModel.signIn() },
+                modifier = Modifier.testTag("signInButton")
+            ) { Text("Sign In") }
+            OutlinedButton(
+                onClick = { mainViewModel.signOut() },
+                modifier = Modifier.testTag("signOutButton")
+            ) { Text("Sign Out") }
         }
 
         if (drawings.isEmpty()) {
