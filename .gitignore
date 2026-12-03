@@ -1,0 +1,7 @@
+# Local Firebase emulator output and rule-test dependencies.
+firebase-debug.log*
+firestore-debug.log*
+storage-debug.log*
+ui-debug.log*
+firebase-tests/node_modules/
+firebase-tests/*test-output.log

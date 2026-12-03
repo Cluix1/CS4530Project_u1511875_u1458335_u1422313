@@ -13,6 +13,9 @@ package com.example.drawing_app
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.drawing_app.auth.AuthViewModel
 import com.example.drawing_app.ui.AccountPanel
+import com.example.drawing_app.cloud.CloudDrawingViewModel
+import com.example.drawing_app.ui.CloudGalleryScreen
+import com.example.drawing_app.ui.CloudFeedback
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -209,7 +212,8 @@ class MainActivity : ComponentActivity() {
             val app = application as DrawingApplication
             val mainViewModel: MainViewModel = viewModel(factory = MainViewModelFactory(app.repository))
             val nav = rememberNavController()
-            AppNavHost(mainViewModel, drawingViewModel, nav, app.repository, app.visionRepository)
+            val cloudVM: CloudDrawingViewModel = viewModel(factory = CloudDrawingViewModel.factory)
+            AppNavHost(mainViewModel, drawingViewModel, nav, app.repository, app.visionRepository, cloudVM)
         }
     }
 }
@@ -220,17 +224,28 @@ fun AppNavHost(
     drawVM: DrawingViewModel,
     navController: NavHostController,
     drawings: DrawingRepository,
-    vision: VisionRepository
+    vision: VisionRepository,
+    cloudVM: CloudDrawingViewModel? = null
 ) {
     NavHost(navController = navController, startDestination = "SplashRoute") {
         composable("SplashRoute") {
             SplashScreen(navController)
         }
         composable("MainRoute") {
-            MainScreen(mainVM, navController, drawVM)
+            MainScreen(mainVM, navController, drawVM, cloudVM)
         }
         composable("DrawRoute") {
-            DrawingScreen(drawVM, navController, mainVM)
+            DrawingScreen(drawVM, navController, mainVM, cloudVM)
+        }
+        composable("CloudRoute") {
+            cloudVM?.let { cloud ->
+                CloudGalleryScreen(cloud, onBack = { navController.popBackStack() }, onOpen = { bitmap ->
+                    // Cloud edits start a new local drawing; recipients cannot overwrite the original.
+                    mainVM.selectDrawing(null)
+                    drawVM.openDrawing(Drawing(backing = bitmap))
+                    navController.navigate("DrawRoute") { popUpTo("MainRoute") }
+                })
+            }
         }
         composable(
             "AnalysisRoute/{drawingId}",
@@ -274,7 +289,8 @@ fun SplashScreen(nav: NavHostController) {
 
 
 @Composable
-fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingViewModel: DrawingViewModel) {
+fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingViewModel: DrawingViewModel,
+               cloudVM: CloudDrawingViewModel? = null) {
     val drawings by mainViewModel.drawingsReadOnly.collectAsState()
     val message by mainViewModel.saveMessage.collectAsState()
     val isImporting by mainViewModel.isImporting.collectAsState()
@@ -315,6 +331,11 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
         val authVM: AuthViewModel = viewModel(factory = AuthViewModel.factory)
         val accountState by authVM.state.collectAsStateWithLifecycle()
         AccountPanel(accountState, authVM::submit, authVM::signOut, authVM::clearError)
+        cloudVM?.let { cloud ->
+            OutlinedButton(onClick = { nav.navigate("CloudRoute") }, enabled = accountState.account != null,
+                modifier = Modifier.testTag("cloudGalleryButton")) { Text("Cloud Gallery") }
+            CloudFeedback(cloud)
+        }
         if (drawings.isEmpty()) {
             Text("No drawings yet", Modifier.padding(32.dp))
         } else {

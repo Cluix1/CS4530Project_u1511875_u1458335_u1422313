@@ -22,6 +22,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.drawing_app.cloud.CloudDrawingViewModel
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,7 +72,8 @@ import com.example.drawing_app.DrawingViewModel
 import com.example.drawing_app.Line
 
 @Composable
-fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, mainViewModel: MainViewModel) {
+fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, mainViewModel: MainViewModel,
+                  cloudVM: CloudDrawingViewModel? = null) {
     val selectedTool = drawingViewModel.selectedTool.collectAsState().value
     val selectedColor = drawingViewModel.selectedColor.collectAsState().value
     val brushSize = drawingViewModel.brushSize.collectAsState().value
@@ -80,10 +86,13 @@ fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, ma
     val saveMessage by mainViewModel.saveMessage.collectAsState()
     var showSaveOptions by remember { mutableStateOf(false) }
     var isCapturing by remember { mutableStateOf(false) }
+    var showCloudTitle by rememberSaveable { mutableStateOf(false) }
+    var cloudTitle by rememberSaveable { mutableStateOf("") }
+    val cloudState = cloudVM?.state?.collectAsStateWithLifecycle()?.value
     val context = LocalContext.current
     val imageLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
-    val busy = isSaving || isImporting || isSharing || isCapturing
+    val busy = isSaving || isImporting || isSharing || isCapturing || cloudState?.busy == true
 
     fun captureBitmap(onCaptured: (Bitmap) -> Unit) {
         if (busy) return
@@ -152,6 +161,15 @@ fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, ma
                             photosPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         } else save(true)
                     }, enabled = !busy) { Text("Save to Photos") }
+                    if (cloudVM != null) {
+                        TextButton(onClick = {
+                            showSaveOptions = false
+                            showCloudTitle = true
+                        }, enabled = !busy && cloudState?.account != null,
+                            modifier = Modifier.testTag("saveToCloudButton")) {
+                            Text(if (cloudState?.account == null) "Save to Cloud (sign in)" else "Save to Cloud")
+                        }
+                    }
                 }
             }
             TextButton(onClick = { imagePicker.launch("image/*") }, enabled = !busy) {
@@ -170,6 +188,7 @@ fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, ma
                 }
             }, enabled = !busy) { Text(if (isSharing) "Sharing..." else "Share") }
         }
+        cloudVM?.let { CloudFeedback(it) }
         DrawingToolbar(
             selectedTool = selectedTool,
             selectedColor = selectedColor,
@@ -208,6 +227,24 @@ fun DrawingScreen(drawingViewModel: DrawingViewModel, nav: NavHostController, ma
             }
             lines.forEach { drawSegment(it) }
         }
+    }
+    if (showCloudTitle && cloudVM != null) {
+        AlertDialog(onDismissRequest = { showCloudTitle = false }, title = { Text("Save to Cloud") },
+            text = {
+                Column {
+                    Text("Save a new cloud copy of this drawing.")
+                    OutlinedTextField(value = cloudTitle, onValueChange = { cloudTitle = it.take(100) },
+                        label = { Text("Drawing title") }, singleLine = true,
+                        modifier = Modifier.testTag("cloudDrawingTitle"))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showCloudTitle = false
+                    captureBitmap { cloudVM.upload(it, cloudTitle) }
+                }, enabled = cloudTitle.isNotBlank() && !busy) { Text("Upload") }
+            },
+            dismissButton = { TextButton(onClick = { showCloudTitle = false }) { Text("Cancel") } })
     }
 }
 

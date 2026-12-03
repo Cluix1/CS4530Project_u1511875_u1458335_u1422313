@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email is string;
+    }
+    function email() {
+      return request.auth.token.email.lower();
+    }
+    function ownsDrawing(drawingId) {
+      return get(/databases/$(database)/documents/user_drawings/$(drawingId)).data.userId == request.auth.uid;
+    }
+    match /user_drawings/{drawingId} {
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && drawingId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly([
+          'userId', 'ownerEmail', 'title', 'imageUrl', 'storagePath', 'timestamp'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.ownerEmail == email()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 100
+        && request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 2048
+        && request.resource.data.storagePath == 'drawings/' + request.auth.uid + '/' + drawingId + '/image.png'
+        && request.resource.data.timestamp == request.time;
+      // Each save is an immutable snapshot, so existing shares cannot change underneath recipients.
+      allow update: if false;
+    }
+    match /shared_drawings/{shareId} {
+      allow read: if signedIn()
+        && (resource.data.senderId == request.auth.uid || resource.data.receiverEmail == email());
+      allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'drawingId', 'senderId', 'senderEmail', 'receiverEmail', 'title', 'imageUrl', 'storagePath', 'timestamp'
+        ])
+        && request.resource.data.drawingId is string
+        && request.resource.data.drawingId.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.senderEmail == email()
+        && request.resource.data.receiverEmail is string
+        && request.resource.data.receiverEmail.size() <= 254
+        && request.resource.data.receiverEmail.matches('^[^/@]+@[^/@]+[.][^/@]+$')
+        && request.resource.data.receiverEmail == request.resource.data.receiverEmail.lower()
+        && request.resource.data.receiverEmail != email()
+        && shareId == request.resource.data.drawingId + '_' + request.resource.data.receiverEmail
+        && ownsDrawing(request.resource.data.drawingId)
+        && request.resource.data.title == get(/databases/$(database)/documents/user_drawings/$(request.resource.data.drawingId)).data.title
+        && request.resource.data.imageUrl == get(/databases/$(database)/documents/user_drawings/$(request.resource.data.drawingId)).data.imageUrl
+        && request.resource.data.storagePath == get(/databases/$(database)/documents/user_drawings/$(request.resource.data.drawingId)).data.storagePath
+        && request.resource.data.timestamp == request.time;
+    }
+  }
+}

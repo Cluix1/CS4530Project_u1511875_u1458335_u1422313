@@ -1,61 +1,66 @@
-# CS4530Project_u1511875_u1458335_u1422313
+# CS4530 Drawing App
 
-Ryan Hoo - u1511875
-Connor Kolodziej - u1458335
-Luke Stansbury - u1422313
+- Ryan Hoo - u1511875
+- Connor Kolodziej - u1458335
+- Luke Stansbury - u1422313
 
-## Email/password accounts
+Android drawing app with local storage, image analysis, cloud backup, and sharing.
 
-Use the team's Firebase Android configuration at `Drawing_App/app/google-services.json`
-(package `com.example.drawing_app`). Enable **Security > Authentication > Sign-in method >
-Email/Password** in that same Firebase project, then sync Gradle and run the app.
+## Setup
 
-The gallery's account panel offers **New here? Create account**. Enter an email and a
-password of at least six characters (or the stronger policy configured in the console),
-then select **Sign Up**. Account creation signs you in. The panel displays your email
-and **Sign Out**; Firebase restores the session when the app restarts. Use **Sign In**
-for an existing account. Check registered accounts under **Authentication > Users**.
+Open `Drawing_App` in Android Studio and sync Gradle.
 
-An email typed into a sample Firestore document does not create an Authentication
-account. Local drawings remain available while signed out. Cloud galleries, uploads,
-sharing, and database/storage security rules still need to be implemented.
+For cloud features, use the Firebase project matching
+`Drawing_App/app/google-services.json` (package `com.example.drawing_app`):
 
-`AuthRepository` handles Firebase operations; `AuthViewModel` exposes account, loading,
-and error state to `AccountPanel`. Passwords stay in memory only and are not saved in
-instance state. Unit tests use a fake repository and do not create live accounts.
+1. Enable **Authentication > Email/Password**.
+2. Create the default Firestore database and a Storage bucket.
+3. Publish `firestore.rules` in **Firestore Database > Rules**.
+4. Publish `storage.rules` in **Storage > Rules**. Approve Firestore access if prompted.
 
-## Google Cloud Vision API setup
+Storage requires a Blaze billing plan. If the Android configuration has no Storage
+bucket, download a fresh `google-services.json` and replace the existing file.
 
-Images imported from the gallery's **Import Image** button (or opened with a tile's **Analyze** button) are sent to the
-Google Cloud Vision API for object localization, labels, text detection and face detection.
+For image analysis, enable the Google Cloud Vision API and add its API key to the
+git-ignored `Drawing_App/local.properties`:
 
-1. In the Google Cloud console, create or pick a project, link a billing account (required even for the free tier;
-   the first 1,000 units per feature each month are free), and enable the **Cloud Vision API**.
-2. Under **APIs & Services > Credentials**, create an API key. Restricting it to the Cloud Vision API is recommended.
-3. Add it to `Drawing_App/local.properties` (this file is git-ignored, so the key is never committed):
-   ```
-   CLOUD_VISION_API_KEY=your-key-here
-   ```
-   You can also set a `CLOUD_VISION_API_KEY` environment variable instead.
-4. Sync Gradle and rebuild. The key is read into `BuildConfig` at build time.
+```properties
+CLOUD_VISION_API_KEY=your-key-here
+```
+
+The `CLOUD_VISION_API_KEY` environment variable is also supported. Sync and rebuild
+after configuring the key.
+
+## Cloud features
+
+Sign in, open a drawing, then choose **Save > Save to Cloud**. Each cloud save creates
+a new snapshot. **Cloud Gallery** shows **My Cloud Images**, **Shared by Me**, and
+**Shared with Me**. Share by the recipient's account email; remove a recipient's
+access using **Unshare** under **Shared by Me**.
+
+**Open in Canvas** imports a cloud image for editing as a new drawing. Unsharing
+removes access through the app but cannot remove saved copies or revoke previously
+copied Storage download URLs.
 
 ## Tests
 
-Run these commands from `Drawing_App` (use `gradlew.bat` on Windows):
+From `Drawing_App` (use `.\gradlew.bat` on Windows):
 
-```
-./gradlew testDebugUnitTest
+```sh
+./gradlew testDebugUnitTest assembleDebug
 ./gradlew connectedDebugAndroidTest
-./gradlew clean
 ```
 
-The connected tests need a running Android emulator or a connected device.
+Connected tests require a running Android emulator or device. Image analysis tests
+use mocked network responses and do not require an API key.
 
-- `CloudVisionApiTest`: request headers and image data, object/face/text parsing, bounding boxes, confidence scores, empty results, bad responses, HTTP errors, network failures, and cancellation.
-- `VisionRepositoryTest`: real bitmap uploads, resizing, white backgrounds, cached results, refresh, and retry after failure.
-- `AnalysisScreenTest`: loading, displayed results and bounding boxes, object selection, no detections, errors, retry, and missing drawings.
-- `ImageAnalysisFlowTest`: both import buttons automatically analyze an image, return to the gallery, and allow editing/saving the imported drawing. Also checks cancelled selection and invalid images.
-- The drawing ViewModel, toolbar, storage, and save/share tests cover the earlier phases.
+For Firestore and Storage rule tests, use Node.js 22+ and Java 21+, then run from
+`firebase-tests`:
 
-The AI tests use Ktor's mock engine with the real app code, so they do not need an API key or make paid requests.
-Before submitting, also try importing a photo with a configured Cloud Vision API key to check the live service.
+```sh
+npm ci
+npm test
+```
+
+Rule tests use a local demo project. Before submitting, run `./gradlew clean` from
+`Drawing_App`.
