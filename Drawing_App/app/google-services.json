@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "110813202247",
+    "project_id": "cs4530-drawing-app-d424d",
+    "storage_bucket": "cs4530-drawing-app-d424d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:110813202247:android:3d9c7be9b3d912baa72e62",
+        "android_client_info": {
+          "package_name": "com.example.drawing_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCjxOcpJY5oUkrscUoCLSNkIa7gnprzUR8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
