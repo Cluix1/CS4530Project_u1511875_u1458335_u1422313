@@ -365,6 +365,9 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             Modifier.padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            var email by rememberSaveable { mutableStateOf("") }
+            var password by rememberSaveable { mutableStateOf("") }
+
             if (user == null) {
                 OutlinedTextField(
                     value = email,
