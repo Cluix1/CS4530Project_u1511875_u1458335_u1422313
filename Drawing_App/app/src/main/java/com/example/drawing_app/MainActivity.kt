@@ -195,19 +195,40 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
     fun clearSaveMessage() { _saveMessage.value = null }
 
     // Account stubs, to be backed by Firebase once it is added to the project.
-    fun signUp() {
+    fun signUp(email, password) {
         // TODO: create the account with Firebase
         _saveMessage.value = "Sign up is not implemented yet"
+
+        scope.launch {
+            try {
+                auth.createUserWithEmailAndPassword(email, password).await()
+                user = auth.currentUser
+            } catch (e: Exception) {
+                error = e.message
+            }
+        }
     }
 
-    fun signIn() {
+    fun signIn(email, password) {
         // TODO: sign in with Firebase
         _saveMessage.value = "Sign in is not implemented yet"
+
+        scope.launch {
+            try {
+                auth.signInWithEmailAndPassword(email, password).await()
+                user = auth.currentUser
+            } catch (e: Exception) {
+                error = e.message
+            }
+        }
     }
 
     fun signOut() {
         // TODO: sign out with Firebase
         _saveMessage.value = "Sign out is not implemented yet"
+
+        Firebase.auth.signOut()
+        user = null
     }
 
     // Drawings come from the repository.
