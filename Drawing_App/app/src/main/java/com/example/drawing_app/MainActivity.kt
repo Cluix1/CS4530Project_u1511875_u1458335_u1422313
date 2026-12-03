@@ -175,19 +175,40 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
     fun clearSaveMessage() { _saveMessage.value = null }
 
     // Account stubs, to be backed by Firebase once it is added to the project.
-    fun signUp() {
+    fun signUp(email, password) {
         // TODO: create the account with Firebase
         _saveMessage.value = "Sign up is not implemented yet"
+
+        scope.launch {
+            try {
+                auth.createUserWithEmailAndPassword(email, password).await()
+                user = auth.currentUser
+            } catch (e: Exception) {
+                error = e.message
+            }
+        }
     }
 
-    fun signIn() {
+    fun signIn(email, password) {
         // TODO: sign in with Firebase
         _saveMessage.value = "Sign in is not implemented yet"
+
+        scope.launch {
+            try {
+                auth.signInWithEmailAndPassword(email, password).await()
+                user = auth.currentUser
+            } catch (e: Exception) {
+                error = e.message
+            }
+        }
     }
 
     fun signOut() {
         // TODO: sign out with Firebase
         _saveMessage.value = "Sign out is not implemented yet"
+
+        Firebase.auth.signOut()
+        user = null
     }
 
     // Drawings come from the repository.
@@ -284,107 +305,6 @@ fun SplashScreen(nav: NavHostController) {
     }
 }
 
-@Composable
-fun FirestoreScreen() {
-    val auth = Firebase.auth
-    val db = Firebase.firestore
-    val scope = rememberCoroutineScope()
-    var user by remember { mutableStateOf(auth.currentUser) }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    Column(Modifier.padding(15.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = "Login",
-            style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(bottom = 16.dp),
-
-            )
-        if (user == null) {
-            OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") })
-            Spacer(modifier = Modifier.height(16.dp))
-            OutlinedTextField(value = password, onValueChange = { password = it },
-                label = { Text("Password") }, visualTransformation = PasswordVisualTransformation()
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row {
-                Button(onClick = {
-                    scope.launch {
-                        try {
-                            auth.signInWithEmailAndPassword(email, password).await()
-                            user = auth.currentUser
-                        } catch (e: Exception) {
-                            error = e.message
-                        }
-                    }
-                }, modifier = Modifier.width(120.dp)) { Text("Login") }
-                Spacer(modifier = Modifier.width(16.dp))
-                Button(onClick = {
-                    scope.launch {
-                        try {
-                            auth.createUserWithEmailAndPassword(email, password).await()
-                            user = auth.currentUser
-                        } catch (e: Exception) {
-                            error = e.message
-                        }
-                    }
-                }, modifier = Modifier.width(120.dp) ) { Text("Sign Up") }
-            }
-
-            error?.let { Text(it, color = Color.Red) }
-
-            // after user logs in
-        } else {
-            var dataString by remember { mutableStateOf("") }
-            var message by remember { mutableStateOf("") }
-
-            LaunchedEffect(user) {
-                if (user != null) {
-                    try {
-                        val snapshot = db.collection("DemoDir4530").get().await()
-                        val doc = snapshot.firstOrNull()
-                        dataString = doc?.data?.toString() ?: "No data found"
-                    } catch (e: Exception) {
-                        Log.e("Firestore", "Error fetching", e)
-                    }
-                }
-            }
-
-            Column {
-                Text("Welcome ${user!!.email}")
-                Text("Data: $dataString")
-                Spacer(modifier = Modifier.height(30.dp))
-                Button(onClick = {
-                    val newData = hashMapOf(
-                        "User: " to user!!.email,
-                        "Timestamp: " to System.currentTimeMillis(),
-                        "Comment: " to "Saving to Firestore!"
-                    )
-                    db.collection("DemoDir4530").add(newData)
-                        .addOnSuccessListener {
-                            message = "Data saved with ID: ${it.id}"
-                        }
-                        .addOnFailureListener { e ->
-                            message = "Error saving data: ${e.message}"
-                        }
-                }, modifier = Modifier.width(150.dp)) {
-                    Text("Add Demo Data")
-                }
-
-                if (message.isNotEmpty()) Text(message)
-                Spacer(modifier = Modifier.height(30.dp))
-                Button(onClick = {
-                    Firebase.auth.signOut()
-                    user = null
-                }, modifier = Modifier.width(150.dp)) {
-                    Text("Sign out")
-                }
-            }
-
-        }
-    }
-}
 
 
 @Composable
@@ -431,18 +351,36 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             Modifier.padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(
-                onClick = { mainViewModel.signUp() },
-                modifier = Modifier.testTag("signUpButton")
-            ) { Text("Sign Up") }
-            OutlinedButton(
-                onClick = { mainViewModel.signIn() },
-                modifier = Modifier.testTag("signInButton")
-            ) { Text("Sign In") }
-            OutlinedButton(
-                onClick = { mainViewModel.signOut() },
-                modifier = Modifier.testTag("signOutButton")
-            ) { Text("Sign Out") }
+            var email by rememberSaveable { mutableStateOf("") }
+            var password by rememberSaveable { mutableStateOf("") }
+
+            if (user == null) {
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email") })
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                OutlinedButton(
+                    onClick = { mainViewModel.signUp(email, password) },
+                    modifier = Modifier.testTag("signUpButton")
+                ) { Text("Sign Up") }
+                OutlinedButton(
+                    onClick = { mainViewModel.signIn(email, password) },
+                    modifier = Modifier.testTag("signInButton")
+                ) { Text("Sign In") }
+            }
+            else {
+                OutlinedButton(
+                    onClick = { mainViewModel.signOut() },
+                    modifier = Modifier.testTag("signOutButton")
+                ) { Text("Sign Out") }
+            }
         }
 
         if (drawings.isEmpty()) {
