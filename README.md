@@ -4,6 +4,26 @@ Ryan Hoo - u1511875
 Connor Kolodziej - u1458335
 Luke Stansbury - u1422313
 
+## Email/password accounts
+
+Use the team's Firebase Android configuration at `Drawing_App/app/google-services.json`
+(package `com.example.drawing_app`). Enable **Security > Authentication > Sign-in method >
+Email/Password** in that same Firebase project, then sync Gradle and run the app.
+
+The gallery's account panel offers **New here? Create account**. Enter an email and a
+password of at least six characters (or the stronger policy configured in the console),
+then select **Sign Up**. Account creation signs you in. The panel displays your email
+and **Sign Out**; Firebase restores the session when the app restarts. Use **Sign In**
+for an existing account. Check registered accounts under **Authentication > Users**.
+
+An email typed into a sample Firestore document does not create an Authentication
+account. Local drawings remain available while signed out. Cloud galleries, uploads,
+sharing, and database/storage security rules still need to be implemented.
+
+`AuthRepository` handles Firebase operations; `AuthViewModel` exposes account, loading,
+and error state to `AccountPanel`. Passwords stay in memory only and are not saved in
+instance state. Unit tests use a fake repository and do not create live accounts.
+
 ## Google Cloud Vision API setup
 
 Images imported from the gallery's **Import Image** button (or opened with a tile's **Analyze** button) are sent to the

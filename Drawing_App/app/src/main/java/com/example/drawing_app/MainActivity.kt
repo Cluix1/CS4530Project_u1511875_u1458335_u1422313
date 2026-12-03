@@ -10,6 +10,9 @@
  */
 package com.example.drawing_app
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.drawing_app.auth.AuthViewModel
+import com.example.drawing_app.ui.AccountPanel
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -174,43 +177,6 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
 
     fun clearSaveMessage() { _saveMessage.value = null }
 
-    // Account stubs, to be backed by Firebase once it is added to the project.
-    fun signUp(email, password) {
-        // TODO: create the account with Firebase
-        _saveMessage.value = "Sign up is not implemented yet"
-
-        scope.launch {
-            try {
-                auth.createUserWithEmailAndPassword(email, password).await()
-                user = auth.currentUser
-            } catch (e: Exception) {
-                error = e.message
-            }
-        }
-    }
-
-    fun signIn(email, password) {
-        // TODO: sign in with Firebase
-        _saveMessage.value = "Sign in is not implemented yet"
-
-        scope.launch {
-            try {
-                auth.signInWithEmailAndPassword(email, password).await()
-                user = auth.currentUser
-            } catch (e: Exception) {
-                error = e.message
-            }
-        }
-    }
-
-    fun signOut() {
-        // TODO: sign out with Firebase
-        _saveMessage.value = "Sign out is not implemented yet"
-
-        Firebase.auth.signOut()
-        user = null
-    }
-
     // Drawings come from the repository.
     val drawingsReadOnly: StateFlow<List<Drawing>> = repository.allDrawings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -346,43 +312,9 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             ) { Text(if (isImporting) "Importing..." else "Import Image") }
         }
 
-        // Account buttons; the handlers are stubs until Firebase is wired in.
-        Row(
-            Modifier.padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            var email by rememberSaveable { mutableStateOf("") }
-            var password by rememberSaveable { mutableStateOf("") }
-
-            if (user == null) {
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email") })
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation()
-                )
-                OutlinedButton(
-                    onClick = { mainViewModel.signUp(email, password) },
-                    modifier = Modifier.testTag("signUpButton")
-                ) { Text("Sign Up") }
-                OutlinedButton(
-                    onClick = { mainViewModel.signIn(email, password) },
-                    modifier = Modifier.testTag("signInButton")
-                ) { Text("Sign In") }
-            }
-            else {
-                OutlinedButton(
-                    onClick = { mainViewModel.signOut() },
-                    modifier = Modifier.testTag("signOutButton")
-                ) { Text("Sign Out") }
-            }
-        }
-
+        val authVM: AuthViewModel = viewModel(factory = AuthViewModel.factory)
+        val accountState by authVM.state.collectAsStateWithLifecycle()
+        AccountPanel(accountState, authVM::submit, authVM::signOut, authVM::clearError)
         if (drawings.isEmpty()) {
             Text("No drawings yet", Modifier.padding(32.dp))
         } else {
