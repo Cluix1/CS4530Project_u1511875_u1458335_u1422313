@@ -466,18 +466,33 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             Modifier.padding(bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(
-                onClick = { mainViewModel.signUp() },
-                modifier = Modifier.testTag("signUpButton")
-            ) { Text("Sign Up") }
-            OutlinedButton(
-                onClick = { mainViewModel.signIn() },
-                modifier = Modifier.testTag("signInButton")
-            ) { Text("Sign In") }
-            OutlinedButton(
-                onClick = { mainViewModel.signOut() },
-                modifier = Modifier.testTag("signOutButton")
-            ) { Text("Sign Out") }
+            if (user == null) {
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email") })
+                Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Password") },
+                    visualTransformation = PasswordVisualTransformation()
+                )
+                OutlinedButton(
+                    onClick = { mainViewModel.signUp(email, password) },
+                    modifier = Modifier.testTag("signUpButton")
+                ) { Text("Sign Up") }
+                OutlinedButton(
+                    onClick = { mainViewModel.signIn(email, password) },
+                    modifier = Modifier.testTag("signInButton")
+                ) { Text("Sign In") }
+            }
+            else {
+                OutlinedButton(
+                    onClick = { mainViewModel.signOut() },
+                    modifier = Modifier.testTag("signOutButton")
+                ) { Text("Sign Out") }
+            }
         }
 
         if (drawings.isEmpty()) {
