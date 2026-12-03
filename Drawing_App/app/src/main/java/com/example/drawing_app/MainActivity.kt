@@ -75,6 +75,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.drawing_app.ui.DrawingScreen
+import import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.ktx.auth
+import com.google.firebase.firestore.ktx.firestore
+import com.google.firebase.ktx.Firebase
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -99,6 +112,16 @@ class MainViewModelFactory(private val repository: DrawingRepository) : ViewMode
 }
 
 class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
+    private val auth: FirebaseAuth = Firebase.auth
+    private val _user = MutableStateFlow<FirebaseUser?>(auth.currentUser)
+    val user: StateFlow<FirebaseUser?> = _user.asStateFlow()
+
+    init {
+        auth.addAuthStateListener { firebaseAuth ->
+            _user.value = firebaseAuth.currentUser
+        }
+    }
+
     private var selectedDrawingId: Int? = null
     private var editorSession = 0
     private val _isSaving = MutableStateFlow(false)
@@ -174,41 +197,39 @@ class MainViewModel(private val repository: DrawingRepository) : ViewModel() {
 
     fun clearSaveMessage() { _saveMessage.value = null }
 
-    // Account stubs, to be backed by Firebase once it is added to the project.
-    fun signUp(email, password) {
-        // TODO: create the account with Firebase
-        _saveMessage.value = "Sign up is not implemented yet"
-
-        scope.launch {
+    fun signUp(email: String, password: String) {
+        if (email.isBlank() || password.isBlank()) {
+            _saveMessage.value = "Please enter an email and password"
+            return
+        }
+        viewModelScope.launch {
             try {
                 auth.createUserWithEmailAndPassword(email, password).await()
-                user = auth.currentUser
+                _saveMessage.value = "Signed up successfully!"
             } catch (e: Exception) {
-                error = e.message
+                _saveMessage.value = e.message ?: "Sign up failed"
             }
         }
     }
 
-    fun signIn(email, password) {
-        // TODO: sign in with Firebase
-        _saveMessage.value = "Sign in is not implemented yet"
-
-        scope.launch {
+    fun signIn(email: String, password: String) {
+        if (email.isBlank() || password.isBlank()) {
+            _saveMessage.value = "Please enter an email and password"
+            return
+        }
+        viewModelScope.launch {
             try {
                 auth.signInWithEmailAndPassword(email, password).await()
-                user = auth.currentUser
+                _saveMessage.value = "Signed in successfully!"
             } catch (e: Exception) {
-                error = e.message
+                _saveMessage.value = e.message ?: "Sign in failed"
             }
         }
     }
 
     fun signOut() {
-        // TODO: sign out with Firebase
-        _saveMessage.value = "Sign out is not implemented yet"
-
-        Firebase.auth.signOut()
-        user = null
+        auth.signOut()
+        _saveMessage.value = "Signed out"
     }
 
     // Drawings come from the repository.
@@ -309,12 +330,9 @@ fun SplashScreen(nav: NavHostController) {
 
 @Composable
 fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingViewModel: DrawingViewModel) {
-    val auth = Firebase.auth
-    val db = Firebase.firestore
-    var user by remember { mutableStateOf(auth.currentUser) }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    val user by mainViewModel.user.collectAsState()
+    var email by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
 
 
     val drawings by mainViewModel.drawingsReadOnly.collectAsState()
@@ -354,38 +372,55 @@ fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingView
             ) { Text(if (isImporting) "Importing..." else "Import Image") }
         }
 
-        // Account buttons; the handlers are stubs until Firebase is wired in.
-        Row(
-            Modifier.padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Account buttons
+        Column(
+            modifier = Modifier.padding(bottom = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             if (user == null) {
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    label = { Text("Email") })
-                Spacer(modifier = Modifier.height(16.dp))
+                    label = { Text("Email") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(0.9f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Password") },
-                    visualTransformation = PasswordVisualTransformation()
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    modifier = Modifier.fillMaxWidth(0.9f)
                 )
-                OutlinedButton(
-                    onClick = { mainViewModel.signUp(email, password) },
-                    modifier = Modifier.testTag("signUpButton")
-                ) { Text("Sign Up") }
-                OutlinedButton(
-                    onClick = { mainViewModel.signIn(email, password) },
-                    modifier = Modifier.testTag("signInButton")
-                ) { Text("Sign In") }
-            }
-            else {
-                OutlinedButton(
-                    onClick = { mainViewModel.signOut() },
-                    modifier = Modifier.testTag("signOutButton")
-                ) { Text("Sign Out") }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { mainViewModel.signUp(email.trim(), password) },
+                        modifier = Modifier.testTag("signUpButton")
+                    ) { Text("Sign Up") }
+                    OutlinedButton(
+                        onClick = { mainViewModel.signIn(email.trim(), password) },
+                        modifier = Modifier.testTag("signInButton")
+                    ) { Text("Sign In") }
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Logged in as: ${user?.email ?: "User"}")
+                    OutlinedButton(
+                        onClick = {
+                            mainViewModel.signOut()
+                            password = ""
+                        },
+                        modifier = Modifier.testTag("signOutButton")
+                    ) { Text("Sign Out") }
+                }
             }
         }
 
