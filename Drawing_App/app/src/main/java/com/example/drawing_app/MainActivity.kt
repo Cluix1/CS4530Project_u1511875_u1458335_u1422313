@@ -311,7 +311,6 @@ fun SplashScreen(nav: NavHostController) {
 fun MainScreen(mainViewModel: MainViewModel, nav: NavHostController, drawingViewModel: DrawingViewModel) {
     val auth = Firebase.auth
     val db = Firebase.firestore
-    val scope = rememberCoroutineScope()
     var user by remember { mutableStateOf(auth.currentUser) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
